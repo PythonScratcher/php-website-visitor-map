@@ -1,0 +1,4 @@
+# Apache only: keep raw data files private. nginx needs equivalent rules.
+<FilesMatch "(?i)(\.csv|\.bin|\.lock|\.tmp|^data\.json|^config\.php)$">
+    Require all denied
+</FilesMatch>

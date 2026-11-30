@@ -11,7 +11,7 @@ A fully self-contained PHP visitor tracker and map, supporting both IPv4 and IPv
 * Tracks visits per country using the **IP2Location DB1.LITE.IPV6.CSV** database.
 * Supports **IPv4 and IPv6**.
 * Ignores local/private/reserved IP addresses (10.0.0.0/8, 100.64.0.0/10, 172.16/12, 192.168/16, 127.0.0.0/8, fc00::/7, fe80::/10, etc.).
-* **Optional test IP override** secured with a key
+* **Optional test IP override**, off until you set a key
 * **Map page (`map.php`)** displays visitor countries with flags on a Leaflet map.
 * Sidebar showing all countries visited, visitor counts, search filter, and missing countries.
 * **Top 10 countries SVG (`stats.php`)** with embedded flags for embedding as an `<img>` on any website.
@@ -40,18 +40,18 @@ A fully self-contained PHP visitor tracker and map, supporting both IPv4 and IPv
 3. **Set permissions**
    Ensure PHP can read the CSV files and write to `data.json`.
 
-4. **Optional: Configure proxy trust** in `tracker.php`:
+4. **Optional: proxy trust** in `config.php` (single IPs or CIDR ranges):
 
    ```php
-   $TRUST_PROXY = true; // if behind Cloudflare or Nginx reverse proxy
-   $TRUSTED_PROXIES = ['127.0.0.1']; // add your proxy IPs
+   'trusted_proxies' => ['127.0.0.1'],
+   'proxy_header'    => 'HTTP_X_FORWARDED_FOR', // Cloudflare: 'HTTP_CF_CONNECTING_IP'
    ```
 
-5. **Set a test key** (for test IP override) in `tracker.php`:
+5. **Optional: test key** in `config.php`. The test override is off while it is empty.
 
-   ```php
-   $TEST_KEY = 'YOUR_SECRET_KEY';
-   ```
+PHP needs the `mbstring` extension. `intl` is optional (nicer fallback country names).
+The first visit builds `cache/ip-index.bin` from the CSV, so the folder must be writable.
+The `.htaccess` file protects data files on Apache. On nginx, block them in your server config.
 
 ---
 
@@ -169,8 +169,8 @@ The `countries.csv` file provides the country names, ISO codes, and coordinates 
 ## Security
 
 * Private IPs are **never counted**.
-* Test IP override requires `$TEST_KEY`.
-* If using behind a proxy, configure `$TRUST_PROXY` and `$TRUSTED_PROXIES`.
+* Test IP override requires `test_key` in `config.php`.
+* If using behind a proxy, configure `trusted_proxies` and `proxy_header`.
 
 ---
 
@@ -180,7 +180,14 @@ The `countries.csv` file provides the country names, ISO codes, and coordinates 
 * SVG `stats.php` is **self-contained**, flags are embedded to work with `<img>` tags.
 * CSV files can be updated as needed; ensure proper lat/lon for accurate map placement.
 * `data.json` auto-creates when the first visitor is logged.
-* Optional: You can cache flag images locally for faster SVG generation in `stats.php`.
+* `stats.php` caches flag images in `cache/flags`.
+* Counts are visits (page loads), not unique visitors.
+
+---
+
+## Data attribution
+
+This project uses IP2Location LITE data available from https://lite.ip2location.com. That data has its own terms; the license below covers only the code.
 
 ---
 

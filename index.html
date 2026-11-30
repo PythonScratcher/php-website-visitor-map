@@ -1,47 +1,16 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Visitor Stats Preview</title>
-  <style>
-    body {
-      font-family: sans-serif;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      background: #f9f9f9;
-    }
-    .stats-card {
-      text-align: center;
-    }
-    .stats-card img {
-      border: 1px solid #ccc;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    .stats-card a {
-      text-decoration: none;
-      color: #007BFF;
-      display: block;
-      margin-top: 10px;
-      font-size: 14px;
-    }
-    .stats-card a:hover {
-      text-decoration: underline;
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visitor Stats</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="stats-card">
-    <p></p>
-THIS HTML WAS MADE BY CHATGPT BUT DOES NOT DO ANYTHING WITH THE PHP CODE!! ITS ONLY FOR TESTING THE MAP STAT CARD
-     </p>
-    <a href="map.php" title="Go to visitor map">
-      <img src="stats.php" alt="Visitor Stats">
-    </a>
-    <a href="map.php">View Full Map</a>
-  </div>
+  <main class="card-page">
+    <h1>Where visitors come from</h1>
+    <a href="map.php" title="Open the visitor map"><img src="stats.php" alt="Top visitor countries"></a>
+    <a href="map.php">View the full map</a>
+  </main>
 </body>
 </html>
-

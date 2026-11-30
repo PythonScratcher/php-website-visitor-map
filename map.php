@@ -1,184 +1,132 @@
 <?php
-// ---------------------------
-// Load visitor counts
-// ---------------------------
-$data = [];
-if (file_exists("data.json")) {
-    $data = json_decode(file_get_contents("data.json"), true);
+require __DIR__ . '/lib.php';
+
+$data = load_data(config()['data']);
+$counts = $data['countries'];
+$all = countries();
+$total = array_sum($counts);
+$unknown = $counts['ZZ'] ?? 0;
+unset($counts['ZZ']);
+
+$visited = [];
+foreach ($counts as $code => $n) {
+    $info = $all[$code] ?? ['name' => country_name($code), 'lat' => null, 'lon' => null];
+    $visited[$code] = $info + ['count' => $n];
 }
-$visitorCounts = $data["countries"] ?? [];
-
-// ---------------------------
-// Load ISO2 -> Country Names + Centroids from CSV
-// ---------------------------
-$csvUrl = "countries.csv";
-$csvContent = file_get_contents($csvUrl);
-$lines = explode("\n", $csvContent);
-
-$centroids = [];
-foreach ($lines as $i => $line) {
-    if ($i === 0 || trim($line) === '') continue; // skip header
-    $cols = str_getcsv($line);
-    // CSV format: longitude,latitude,COUNTRY,ISO,COUNTRYAFF,AFF_ISO *********************************************
-    $lon = (float)$cols[0];
-    $lat = (float)$cols[1];
-    $country = $cols[2];
-    $iso2 = $cols[3];
-    if ($iso2) {
-        $centroids[$iso2] = ['name'=>$country,'lat'=>$lat,'lon'=>$lon];
-    }
-}
-
-// merge teh visitor counts with centroids
-$countries = [];
-foreach ($visitorCounts as $iso2 => $count) {
-    if (isset($centroids[$iso2])) {
-        $countries[$iso2] = [
-            'name' => $centroids[$iso2]['name'],
-            'lat' => $centroids[$iso2]['lat'],
-            'lon' => $centroids[$iso2]['lon'],
-            'count' => $count
-        ];
-    } else {
-        $countries[$iso2] = [
-            'name' => $iso2,
-            'lat' => 0,
-            'lon' => 0,
-            'count' => $count
-        ];
-    }
-}
-
-// sort by visitor count descending
-uasort($countries, fn($a, $b) => $b['count'] <=> $a['count']);
-
-// Stats
-$totalCountries = count($centroids);
-$visitedCountries = count(array_filter($countries, fn($c) => $c['count'] > 0));
-
-// find missing ones
-$missingCountries = [];
-foreach ($centroids as $iso => $info) {
-    if (!isset($visitorCounts[$iso])) {
-        $missingCountries[$iso] = $info['name'];
-    }
-}
+$missing = array_diff_key($all, $counts);
+uasort($missing, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+$max = $counts ? max($counts) : 1;
+$flag = fn(string $c) => 'https://flagcdn.com/w40/' . strtolower($c) . '.png';
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Visitor Map</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<style>
-html, body { margin:0; padding:0; height:100%; font-family:sans-serif; }
-#container { display:flex; height:100%; }
-#sidebar { width:270px; overflow-y:auto; border-right:1px solid #ccc; box-sizing:border-box; }
-#sidebar-header { position:sticky; top:0; background:#fff; padding:10px; border-bottom:1px solid #ccc; z-index:10; }
-#sidebar-header h3 { margin:0; font-size:16px; }
-#sidebar-header button { margin-top:5px; padding:5px; font-size:13px; cursor:pointer; }
-#sidebar input { width:100%; padding:5px; margin:10px 0; box-sizing:border-box; }
-#sidebar ul { list-style:none; padding:0; margin:0; }
-#sidebar li { margin-bottom:8px; display:flex; align-items:center; cursor:pointer; }
-#sidebar img { width:24px; height:18px; margin-right:8px; }
-#map { flex:1; }
-#missingList { display:none; padding:10px; font-size:13px; }
-#missingList ul { list-style:none; padding:0; margin:0; }
-#missingList li { margin-bottom:4px; display:flex; align-items:center; }
-#missingList img { width:24px; height:18px; margin-right:8px; }
-</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="container">
-  <div id="sidebar">
-    <div id="sidebar-header">
-      <h3>Countries Visited: <?=$visitedCountries?> / <?=$totalCountries?></h3>
-      <button id="toggleMissing">Show Missing Countries</button>
+<div class="app">
+  <aside class="sidebar">
+    <div class="head">
+      <h1>Visitor Map</h1>
+      <div class="tiles">
+        <div class="tile"><b><?= number_format($total) ?></b><span>total visits<?= $unknown ? ' (' . number_format($unknown) . ' unknown)' : '' ?></span></div>
+        <div class="tile"><b><?= count($visited) ?> / <?= count($all + $visited) ?></b><span>countries visited</span></div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button role="tab" aria-selected="true" data-list="visited">Visited</button>
+        <button role="tab" aria-selected="false" data-list="missing">Missing (<?= count($missing) ?>)</button>
+      </div>
+      <input type="search" id="search" placeholder="Search by name or code" aria-label="Search countries">
     </div>
-    <div id="missingList">
-      <strong>Missing Countries:</strong>
-      <ul>
-        <?php foreach($missingCountries as $iso=>$name): ?>
-          <li>
-            <img src="https://flagcdn.com/w40/<?=strtolower($iso)?>.png" 
-                 alt="<?=htmlspecialchars($name)?>" 
-                 onerror="this.style.display='none'">
-            <?=htmlspecialchars($name)?> (<?=$iso?>)
-          </li>
-        <?php endforeach; ?>
+    <div class="lists">
+      <ul id="visited">
+<?php foreach ($visited as $code => $c): ?>
+        <li data-q="<?= e(mb_strtolower($c['name'] . ' ' . $code)) ?>">
+          <button type="button" class="row" data-code="<?= $code ?>">
+            <img src="<?= $flag($code) ?>" alt="" loading="lazy">
+            <span><?= e($c['name']) ?></span><span class="count"><?= number_format($c['count']) ?></span>
+            <span class="bar"><i style="width:<?= round(100 * $c['count'] / $max, 1) ?>%"></i></span>
+          </button>
+        </li>
+<?php endforeach; ?>
       </ul>
+      <ul id="missing" class="missing" hidden>
+<?php foreach ($missing as $code => $c): ?>
+        <li data-q="<?= e(mb_strtolower($c['name'] . ' ' . $code)) ?>">
+          <div class="row"><img src="<?= $flag($code) ?>" alt="" loading="lazy"><span><?= e($c['name']) ?></span><span><?= $code ?></span></div>
+        </li>
+<?php endforeach; ?>
+      </ul>
+      <p class="empty" id="empty" hidden></p>
     </div>
-    <input type="text" id="search" placeholder="Search country...">
-    <ul id="countryList">
-      <?php foreach($countries as $iso2=>$info): ?>
-      <li data-iso="<?=htmlspecialchars($iso2)?>">
-        <img src="https://flagcdn.com/w40/<?=strtolower($iso2)?>.png" 
-             alt="<?=htmlspecialchars($info['name'])?>"
-             onerror="this.style.display='none'">
-        <span><?=htmlspecialchars($info['name'])?> (<?=$info['count']?>)</span>
-      </li>
-      <?php endforeach; ?>
-    </ul>
-  </div>
-  <div id="map"></div>
+    <footer>
+      This site includes IP2Location LITE data available from <a href="https://lite.ip2location.com">lite.ip2location.com</a>.
+    </footer>
+  </aside>
+  <main id="map"></main>
 </div>
-
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const countries = <?php echo json_encode($countries); ?>;
+const countries = <?= json_encode((object)$visited, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE) ?>;
+const max = <?= (int)$max ?>;
 
-const map = L.map('map').setView([20,0], 2);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-  attribution:'&copy; OpenStreetMap contributors'
+const map = L.map('map', { worldCopyJump: true, minZoom: 1, zoomControl: false }).setView([15, 10], 2);
+L.control.zoom({ position: 'topright' }).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
 }).addTo(map);
 
 const markers = {};
-for (const [iso, info] of Object.entries(countries)) {
-    const marker = L.marker([info.lat, info.lon], {
-        icon: L.icon({
-            iconUrl: `https://flagcdn.com/w80/${iso.toLowerCase()}.png`,
-            iconSize: [40,20], // flags ize
-            iconAnchor: [20,10]
-        })
-    }).addTo(map)
-    .bindPopup(`${info.name}: ${info.count} visitor(s)`);
-    markers[iso] = marker;
+for (const [code, c] of Object.entries(countries)) {
+  if (c.lat === null) continue;
+  const size = Math.round(24 + 22 * Math.sqrt(c.count / max));
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="pin" style="width:${size}px;height:${size}px"><img src="https://flagcdn.com/w40/${code.toLowerCase()}.png" alt=""></div>`,
+    iconSize: [size, size]
+  });
+  const popup = document.createElement('div');
+  popup.append(Object.assign(document.createElement('b'), { textContent: c.name }),
+    document.createElement('br'), `${c.count.toLocaleString('en')} visit${c.count === 1 ? '' : 's'}`);
+  markers[code] = L.marker([c.lat, c.lon], { icon, title: c.name, zIndexOffset: c.count }).addTo(map).bindPopup(popup);
 }
 
-//  search
-const searchInput = document.getElementById('search');
-const countryList = document.getElementById('countryList');
-searchInput.addEventListener('input', ()=>{
-    const q = searchInput.value.toLowerCase();
-    for (const li of countryList.querySelectorAll('li')) {
-        const name = li.textContent.toLowerCase();
-        li.style.display = name.includes(q) ? 'flex' : 'none';
-    }
-});
+const search = document.getElementById('search');
+const empty = document.getElementById('empty');
+const tabs = document.querySelectorAll('[role="tab"]');
+let current = 'visited';
 
-// clicking  country zooms to marker
-countryList.addEventListener('click', e=>{
-    const li = e.target.closest('li');
-    if (!li) return;
-    const iso = li.getAttribute('data-iso');
-    if (markers[iso]) {
-        map.setView(markers[iso].getLatLng(), 4);
-        markers[iso].openPopup();
-    }
+function filter() {
+  const q = search.value.trim().toLowerCase();
+  let shown = 0;
+  for (const li of document.querySelectorAll(`#${current} li`)) {
+    li.hidden = !li.dataset.q.includes(q);
+    if (!li.hidden) shown++;
+  }
+  empty.hidden = shown > 0;
+  empty.textContent = q ? 'No matching countries.' : (current === 'visited' ? 'No visits yet.' : 'Nothing missing!');
+}
+search.addEventListener('input', filter);
+for (const tab of tabs) {
+  tab.addEventListener('click', () => {
+    current = tab.dataset.list;
+    for (const t of tabs) t.setAttribute('aria-selected', t === tab);
+    document.getElementById('visited').hidden = current !== 'visited';
+    document.getElementById('missing').hidden = current !== 'missing';
+    filter();
+  });
+}
+document.getElementById('visited').addEventListener('click', e => {
+  const marker = markers[e.target.closest('[data-code]')?.dataset.code];
+  if (!marker) return;
+  map.setView(marker.getLatLng(), 4);
+  marker.openPopup();
 });
-
-// toggle missing list !!!FIXED!!!
-const missing = document.getElementById('missingList');
-const toggleBtn = document.getElementById('toggleMissing');
-toggleBtn.addEventListener('click', ()=>{
-    if (missing.style.display === 'none' || missing.style.display === '') {
-        missing.style.display = 'block';
-        toggleBtn.textContent = "Hide Missing Countries";
-    } else {
-        missing.style.display = 'none';
-        toggleBtn.textContent = "Show Missing Countries";
-    }
-});
+filter();
 </script>
 </body>
 </html>
