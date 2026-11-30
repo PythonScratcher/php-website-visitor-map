@@ -14,7 +14,7 @@ A fully self-contained PHP visitor tracker and map, supporting both IPv4 and IPv
 * **Optional test IP override**, off until you set a key
 * **Map page (`map.php`)** displays visitor countries with flags on a Leaflet map.
 * Sidebar showing all countries visited, visitor counts, search filter, and missing countries.
-* **Top 10 countries SVG (`stats.php`)** with embedded flags for embedding as an `<img>` on any website.
+* **400x200 SVG widget (`stats.php`)**: satellite map with flags for embedding as an `<img>` on any website.
 * Lightweight, self-contained, easy to deploy.
 
 ---
@@ -104,16 +104,16 @@ map.php
 
 ### 3. Embeddable Stats Image
 
-Use `stats.php` to show top 10 countries as an image anywhere:
+Use `stats.php` to show a 400x200 visitor map anywhere:
 
 ```html
 <a href="map.php">
-  <img src="stats.php" alt="Top 10 Visitors">
+  <img src="stats.php" alt="Visitor map" width="400" height="200">
 </a>
 ```
 
 * Flags are embedded as **base64** in the SVG for full `<img>` support.
-* Shows ISO code + visitor count + total visitors.
+* Shows a flag for every visited country, larger for busier ones.
 
 ---
 
