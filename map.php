@@ -76,18 +76,21 @@ const max = <?= (int)$max ?>;
 
 const map = L.map('map', { worldCopyJump: true, minZoom: 1, zoomControl: false }).setView([15, 10], 2);
 L.control.zoom({ position: 'topright' }).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; OpenStreetMap contributors', maxZoom: 19
+const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community', maxZoom: 18
 }).addTo(map);
+L.tileLayer(esri + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }).addTo(map);
 
 const markers = {};
 for (const [code, c] of Object.entries(countries)) {
   if (c.lat === null) continue;
-  const size = Math.round(24 + 22 * Math.sqrt(c.count / max));
+  const width = Math.round(28 + 24 * Math.sqrt(c.count / max));
   const icon = L.divIcon({
-    className: '',
-    html: `<div class="pin" style="width:${size}px;height:${size}px"><img src="https://flagcdn.com/w40/${code.toLowerCase()}.png" alt=""></div>`,
-    iconSize: [size, size]
+    className: 'flag-pin',
+    html: `<img src="https://flagcdn.com/w80/${code.toLowerCase()}.png" alt="" style="width:${width}px">`,
+    iconSize: [0, 0],
+    popupAnchor: [0, -Math.round(width / 3)]
   });
   const popup = document.createElement('div');
   popup.append(Object.assign(document.createElement('b'), { textContent: c.name }),

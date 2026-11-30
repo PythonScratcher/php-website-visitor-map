@@ -187,6 +187,8 @@ The `countries.csv` file provides the country names, ISO codes, and coordinates 
 
 ## Data attribution
 
+The map page uses Esri World Imagery tiles (check Esri's terms of use for your site). The stats card uses NASA Blue Marble imagery from NASA GIBS.
+
 This project uses IP2Location LITE data available from https://lite.ip2location.com. That data has its own terms; the license below covers only the code.
 
 ---
