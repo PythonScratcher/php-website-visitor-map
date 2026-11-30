@@ -33,4 +33,6 @@ foreach (array_reverse($counts, true) as $code => $n):
 ?>
   <image x="<?= round($x, 1) ?>" y="<?= round($y, 1) ?>" width="<?= round($w, 1) ?>" height="<?= round($h, 1) ?>" href="data:image/png;base64,<?= base64_encode($png) ?>"><title><?= e($places[$code]['name']) ?></title></image>
 <?php endforeach; ?>
+  <rect x="8" y="150" width="78" height="24" rx="6" fill="#0b1120" fill-opacity="0.8"/>
+  <text x="47" y="167" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">Visitors</text>
 </svg>
